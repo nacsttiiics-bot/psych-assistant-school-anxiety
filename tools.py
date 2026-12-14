@@ -34,6 +34,11 @@ def read_notes(topic: str) -> str:
         return "Ошибка: не удалось прочитать заметку."
 
 
+def add_numbers(a: float, b: float) -> float:
+    # Простое сложение двух чисел для проверки вызова инструмента.
+    return a + b
+
+
 # Описания инструментов для вызова языковой моделью.
 TOOLS = [
     {
@@ -60,6 +65,21 @@ TOOLS = [
                 "required": ["topic"],
                 "properties": {
                     "topic": {"type": "string", "enum": ["definition", "factors", "research"], "description": "definition — определение и проявления, factors — факторы, research — исследование и коррекция"}
+                }
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "add_numbers",
+            "description": "Складывает два числа.",
+            "parameters": {
+                "type": "object",
+                "required": ["a", "b"],
+                "properties": {
+                    "a": {"type": "number", "description": "Первое число"},
+                    "b": {"type": "number", "description": "Второе число"}
                 }
             }
         }

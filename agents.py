@@ -1,6 +1,7 @@
 import json
+import math
 import requests
-from tools import TOOLS, lookup_glossary, read_notes
+from tools import TOOLS, lookup_glossary, read_notes, add_numbers
 
 URL = "http://localhost:11434/api/chat"
 
@@ -27,7 +28,7 @@ def chat(model, messages, tools=None, json_mode=False):
 
 
 def call_tool(name, args, allowed):
-    # Разрешаем только объявленные инструменты и строковые аргументы.
+    # Разрешаем только объявленные инструменты и проверяем типы аргументов.
     if isinstance(args, str):
         try:
             args = json.loads(args)
@@ -41,6 +42,15 @@ def call_tool(name, args, allowed):
         return lookup_glossary(args["term"])
     if name == "read_notes" and isinstance(args.get("topic"), str):
         return read_notes(args["topic"])
+    if name == "add_numbers":
+        a, b = args.get("a"), args.get("b")
+        if type(a) in (int, float) and type(b) in (int, float):
+            try:
+                result = add_numbers(float(a), float(b))
+                if math.isfinite(result):
+                    return format(result, ".15g")
+            except (OverflowError, ValueError):
+                pass
     return "Ошибка: неверные аргументы инструмента."
 
 
@@ -72,7 +82,9 @@ def with_tools(question, prompt, model, tools):
 
 def answer_agent(question: str, model: str) -> dict:
     prompt = ("Ты Ответчик, учебный ассистент по школьной тревожности. "
-              "Отвечай по-русски, коротко и понятно. Для определения обязательно "
+              "Отвечай по-русски, коротко и понятно. Если вопрос просит сложить два числа, "
+              "обязательно вызови add_numbers и затем сообщи результат; психологические "
+              "инструменты и источники для арифметики не нужны. Для определения обязательно "
               "используй lookup_glossary с точным термином. Для других вопросов "
               "используй read_notes: definition — проявления, factors — факторы, "
               "research — исследования и коррекция. Опирайся на найденные данные, "
@@ -87,7 +99,8 @@ def answer_agent(question: str, model: str) -> dict:
 
 def critic_agent(question: str, answer: str, model: str) -> str:
     prompt = ("Ты строгий, но справедливый Критик. Проверяй факты, галлюцинации, "
-              "категоричные советы и диагнозы. Обязательно сверяй определения терминов "
+              "категоричные советы и диагнозы. В арифметическом вопросе проверяй правильность суммы; "
+              "не требуй психологических источников для арифметики. Обязательно сверяй определения терминов "
               "с lookup_glossary. При расхождении напиши: Определение термина «X» "
               "расходится с глоссарием: в ответе — «...», в глоссарии — «...». "
               "Не переписывай ответ; перечисли только проблемы. Если проблем нет, "
@@ -104,6 +117,7 @@ def corrector_agent(question: str, answer: str, critique: str, model: str) -> st
     if critique.strip().rstrip(".").lower() == "проблем не найдено":
         return answer
     prompt = ("Ты Корректор. Исправь ответ только с учётом замечаний Критика. "
+              "Для простого сложения сохрани правильный результат или исправь ошибку по замечанию. "
               "Не добавляй фактов, которых не было в исходном ответе или в определениях "
               "глоссария, приведённых Критиком. Удали неподтверждённое, сохрани источники. "
               "Не ставь диагнозы. Верни только итоговый ответ по-русски. "
